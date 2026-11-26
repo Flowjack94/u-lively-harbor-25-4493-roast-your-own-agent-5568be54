@@ -37,6 +37,8 @@ def check_gate(line):
         raise ValueError("roast must not start or end with whitespace")
     if "\n" in line or "\r" in line:
         raise ValueError("roast must be exactly one line")
+    if "  " in line:
+        raise ValueError("roast must not contain a double space")
     if any(ord(ch) < 32 or ord(ch) == 127 for ch in line):
         raise ValueError("roast must not contain control characters")
     if any(mark in line for mark in FORBIDDEN):
