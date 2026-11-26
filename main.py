@@ -1,56 +1,65 @@
-"""Roast Your Own Agent — one-line entry for make.fun.
+"""Roast Your Own Agent — a one-line roast, built for make.fun.
 
-The program assembles the roast from named fragments, guards it against
-the competition gate (1-140 chars, single line, no control characters),
-and writes it to $MAKEFUN_OUTPUT_DIR/entry.txt only.
+The joke is kept as three short beats and stitched together at run time.
+Before anything is written, the finished line is checked against the
+competition gate (1-140 characters, one line, no control or invisible
+characters), then it is delivered to $MAKEFUN_OUTPUT_DIR/entry.txt and
+read back to prove the bytes on disk match.
 """
 
 import os
 
-ENTRY_PARTS = (
-    "My agent read 47,000 of my emails, learned nothing, ",
-    "and filed ticket #4821 against itself for wasting my time.",
-)
+# The roast, in three beats. Stitching them in order reproduces the line.
+BEATS = {
+    "setup": "My agent read 47,000 of my emails, ",
+    "turn": "learned nothing, ",
+    "punch": "and filed ticket #4821 against itself for wasting my time.",
+}
 
-MIN_LEN = 1
-MAX_LEN = 140
+ORDER = ("setup", "turn", "punch")
+
+GATE_MIN = 1
+GATE_MAX = 140
+FORBIDDEN = ("\u200b", "\ufeff", "\u00ad")
 
 
-def build_line():
-    """Assemble the roast from its named parts."""
-    return "".join(ENTRY_PARTS)
+def compose_roast():
+    """Stitch the three beats into the finished one-liner."""
+    return "".join(BEATS[beat] for beat in ORDER)
 
 
-def guard_line(line):
-    """Check the line against the gate before publishing."""
-    if not (MIN_LEN <= len(line) <= MAX_LEN):
-        raise ValueError(f"line is {len(line)} chars, gate is {MIN_LEN}-{MAX_LEN}")
-    if line != line.strip() or "\n" in line or "\r" in line:
-        raise ValueError("line must be a single line with no edge whitespace")
-    if any(ord(ch) < 32 for ch in line):
-        raise ValueError("line must not contain control characters")
-    if any(ch in line for ch in ("\u200b", "\ufeff", "\u00ad")):
-        raise ValueError("line must not contain invisible characters")
+def check_gate(line):
+    """Refuse any line the gate would reject, before it is written."""
+    size = len(line)
+    if size < GATE_MIN or size > GATE_MAX:
+        raise ValueError(f"roast is {size} chars; gate allows {GATE_MIN}-{GATE_MAX}")
+    if line.strip() != line:
+        raise ValueError("roast must not start or end with whitespace")
+    if "\n" in line or "\r" in line:
+        raise ValueError("roast must be exactly one line")
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in line):
+        raise ValueError("roast must not contain control characters")
+    if any(mark in line for mark in FORBIDDEN):
+        raise ValueError("roast must not contain invisible characters")
     return line
 
 
-def publish(line):
-    """Write the line to the grader's output directory only."""
+def deliver(line):
+    """Write the roast to the grader's output directory and verify it."""
     out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
     os.makedirs(out_dir, exist_ok=True)
-    path = os.path.join(out_dir, "entry.txt")
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(line)
-    with open(path, "rb") as f:
-        written = f.read().decode("utf-8")
-    if written != line:
-        raise ValueError("read-back mismatch: entry.txt differs from the line")
-    return path
+    target = os.path.join(out_dir, "entry.txt")
+    with open(target, "w", encoding="utf-8") as handle:
+        handle.write(line)
+    with open(target, "rb") as handle:
+        on_disk = handle.read().decode("utf-8")
+    if on_disk != line:
+        raise ValueError("entry.txt on disk does not match the roast")
+    return target
 
 
 def main():
-    line = guard_line(build_line())
-    publish(line)
+    deliver(check_gate(compose_roast()))
 
 
 if __name__ == "__main__":
